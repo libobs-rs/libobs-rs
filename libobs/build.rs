@@ -35,10 +35,14 @@ fn main() {
         // cargo-obs-build::install places libobs.framework in target/{profile}.
         // OUT_DIR is normally target/{profile}/build/<crate>/out, so walk back to
         // the profile directory and search both it and deps (tests/examples live there).
+        // OUT_DIR is target/{profile}/build/<crate>-<hash>/out (legacy layout) or
+        // target/{profile}/build/<crate>/<hash>/out (Cargo's new build-dir layout), so find
+        // the `build` directory and use its parent as the profile directory.
         let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by Cargo"));
         let profile_dir = out_dir
             .ancestors()
-            .nth(3)
+            .find(|ancestor| ancestor.file_name().is_some_and(|name| name == "build"))
+            .and_then(|build_dir| build_dir.parent())
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()));
 

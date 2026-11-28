@@ -10,9 +10,8 @@ use std::{fmt::Debug, os::raw::c_void, sync::Mutex};
 
 use lazy_static::lazy_static;
 use num_traits::FromPrimitive;
-use vsprintf::vsprintf;
 
-use crate::enums::ObsLogLevel;
+use crate::{enums::ObsLogLevel, utils::c_format::format_va_list};
 
 lazy_static! {
     /// We are using this as global variable because there can only be one obs context
@@ -32,7 +31,7 @@ pub(crate) unsafe extern "C" fn extern_log_callback<V>(
         return;
     };
 
-    let Ok(formatted) = vsprintf(msg, args) else {
+    let Some(formatted) = format_va_list(msg, args) else {
         eprintln!("Failed to format log message");
         return;
     };

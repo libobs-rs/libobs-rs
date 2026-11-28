@@ -68,7 +68,7 @@ pub(crate) unsafe extern "C" fn main_crash_handler<V>(
     args: *mut V,
     _params: *mut c_void,
 ) {
-    let Ok(message) = vsprintf::vsprintf(format, args) else {
+    let Some(message) = crate::utils::c_format::format_va_list(format, args) else {
         eprintln!("Failed to format crash handler message");
         return;
     };

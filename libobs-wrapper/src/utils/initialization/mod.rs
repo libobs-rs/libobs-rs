@@ -10,7 +10,6 @@ mod other;
 #[cfg(not(windows))]
 pub(crate) use other::*;
 
-#[cfg(any(target_os = "linux", doc, feature = "__test_environment"))]
 #[derive(Clone, Debug)]
 pub enum PlatformType {
     X11,

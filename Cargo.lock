@@ -1622,7 +1622,6 @@ dependencies = [
  "num-traits",
  "oneshot",
  "paste",
- "vsprintf",
  "which",
  "windows",
 ]
