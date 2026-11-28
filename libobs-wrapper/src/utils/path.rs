@@ -29,25 +29,18 @@ impl ObsPath {
     }
 
     /// Creates a new `ObsPath` with `path_str`
-    /// appended to the path of the directory which the
-    /// executable file is in.
+    /// appended to the directory the OBS runtime is expected in.
+    ///
+    /// This is the directory which the executable file is in. When the executable is a Cargo
+    /// test binary (which Cargo places in `target/<profile>/deps` or, since Cargo 1.100, in
+    /// `target/<profile>/build/<pkg>/<hash>/out`) and the runtime isn't next to it, the Cargo
+    /// profile directory (`target/<profile>`) is used instead if it contains the runtime.
     ///
     /// If you want to create an absolute path, use
     /// `ObsPath::new`.
     pub fn from_relative(path_str: &str) -> Self {
-        let relative_path = match env::current_exe() {
-            Ok(mut path) => {
-                path.pop();
-                path
-            }
-            Err(err) => {
-                log::warn!("Could not resolve current executable for relative OBS path: {err}");
-                env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
-            }
-        };
-
         let obs_path = Self {
-            path: relative_path,
+            path: runtime_base_dir(),
         };
 
         let path_str = path_str.trim_matches('/');
@@ -109,5 +102,102 @@ impl From<ObsPath> for ObsString {
 impl From<ObsPath> for PathBuf {
     fn from(val: ObsPath) -> Self {
         val.path
+    }
+}
+
+/// The directory containing the current executable.
+pub(crate) fn executable_dir() -> PathBuf {
+    match env::current_exe() {
+        Ok(mut path) => {
+            path.pop();
+            path
+        }
+        Err(err) => {
+            log::warn!("Could not resolve current executable for relative OBS path: {err}");
+            env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        }
+    }
+}
+
+/// If `exe_dir` is a directory Cargo places test binaries in, returns the Cargo profile
+/// directory (`target/<profile>`), which is where `cargo obs-build` installs the runtime.
+///
+/// Recognizes `target/<profile>/deps` (legacy layout) and
+/// `target/<profile>/build/<pkg>/<hash>/out` (Cargo's build-dir layout, default since 1.100).
+pub(crate) fn cargo_profile_dir(exe_dir: &Path) -> Option<PathBuf> {
+    let name = exe_dir.file_name()?;
+    if name == "deps" {
+        return exe_dir.parent().map(Path::to_path_buf);
+    }
+
+    if name != "out" {
+        return None;
+    }
+
+    let build_dir = exe_dir.parent()?.parent()?.parent()?;
+    if build_dir.file_name()? != "build" {
+        return None;
+    }
+
+    build_dir.parent().map(Path::to_path_buf)
+}
+
+/// The directory exe-relative OBS runtime paths are resolved against.
+pub(crate) fn runtime_base_dir() -> PathBuf {
+    resolve_runtime_base_dir(&executable_dir())
+}
+
+const RUNTIME_MARKER: &str = "data/libobs";
+
+pub(crate) fn resolve_runtime_base_dir(exe_dir: &Path) -> PathBuf {
+    if exe_dir.join(RUNTIME_MARKER).is_dir() {
+        return exe_dir.to_path_buf();
+    }
+
+    match cargo_profile_dir(exe_dir) {
+        Some(profile_dir) if profile_dir.join(RUNTIME_MARKER).is_dir() => profile_dir,
+        _ => exe_dir.to_path_buf(),
+    }
+}
+
+/// OBS spawns helper executables (e.g. `obs-ffmpeg-mux`) from the directory of the *current
+/// executable*. When the executable is a Cargo test binary that lives in its own hashed
+/// directory, link the helpers from the Cargo profile directory next to it.
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn provide_runtime_helpers_next_to_executable() {
+    #[cfg(windows)]
+    const HELPERS: &[&str] = &["obs-ffmpeg-mux.exe", "obs-nvenc-test.exe"];
+    #[cfg(target_os = "macos")]
+    const HELPERS: &[&str] = &["obs-ffmpeg-mux"];
+
+    let exe_dir = executable_dir();
+    let Some(profile_dir) = cargo_profile_dir(&exe_dir) else {
+        return;
+    };
+
+    for helper in HELPERS {
+        let destination = exe_dir.join(helper);
+        let source = profile_dir.join(helper);
+        if destination.exists() || !source.is_file() {
+            continue;
+        }
+
+        #[cfg(windows)]
+        let result = std::fs::hard_link(&source, &destination)
+            .or_else(|_| std::fs::copy(&source, &destination).map(|_| ()));
+        #[cfg(target_os = "macos")]
+        let result = std::os::unix::fs::symlink(&source, &destination);
+
+        match result {
+            Ok(()) => log::debug!(
+                "[libobs-wrapper]: Linked OBS helper '{}' next to the executable",
+                source.display()
+            ),
+            Err(error) => log::warn!(
+                "[libobs-wrapper]: Failed to provide OBS helper '{}' at '{}': {error}",
+                source.display(),
+                destination.display()
+            ),
+        }
     }
 }

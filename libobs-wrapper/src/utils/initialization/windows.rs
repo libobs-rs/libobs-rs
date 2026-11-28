@@ -25,6 +25,8 @@ pub(crate) struct PlatformSpecificGuard;
 pub unsafe fn platform_specific_setup(
     _display: Option<NixDisplay>,
 ) -> Result<Option<Rc<PlatformSpecificGuard>>, ObsError> {
+    crate::utils::path::provide_runtime_helpers_next_to_executable();
+
     // Enable DPI awareness for the current thread
     let platform_guard = PlatformSpecificGuard;
 
