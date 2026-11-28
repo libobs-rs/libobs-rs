@@ -36,6 +36,8 @@ jobs:
 
       - name: Build Documentation
         working-directory: libobs-rs
+        env:
+          RUSTDOCFLAGS: --cfg docsrs
         run: cargo +nightly doc --no-deps --workspace --lib --features "__test_environment"
 
       - name: Setup Pages

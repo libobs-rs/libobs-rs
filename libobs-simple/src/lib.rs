@@ -1,4 +1,4 @@
-#![cfg_attr(all(doc, not(doctest)), feature(doc_cfg))]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 //! Opinionated convenience workflows on top of `libobs-wrapper`.
 //!
 //! # Start here for common applications

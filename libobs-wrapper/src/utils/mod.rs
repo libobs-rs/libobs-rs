@@ -1,3 +1,4 @@
+pub(crate) mod c_format;
 mod error;
 mod info;
 pub(crate) mod initialization;
@@ -23,7 +24,6 @@ pub(crate) use calldata::*;
 pub use error::*;
 pub use info::*;
 pub use initialization::NixDisplay;
-#[cfg(any(target_os = "linux", doc, feature = "__test_environment"))]
 pub use initialization::PlatformType;
 pub use modules::ObsModules;
 pub use obs_string::*;
