@@ -3,7 +3,7 @@ mod error;
 mod info;
 pub(crate) mod initialization;
 mod obs_string;
-mod path;
+pub(crate) mod path;
 
 #[cfg(target_os = "linux")]
 pub(crate) mod linux;

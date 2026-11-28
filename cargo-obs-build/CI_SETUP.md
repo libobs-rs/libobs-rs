@@ -26,7 +26,7 @@ Set the `GITHUB_TOKEN` environment variable to authenticate API requests, which 
     # Needed to increase the GitHub API rate limit
     GITHUB_TOKEN: ${{ github.token }}
   # For example:
-  run: cargo obs-build build --out-dir target/debug/deps
+  run: cargo obs-build build --out-dir target/debug
 ```
 
 ## Caching the OBS Build Directory

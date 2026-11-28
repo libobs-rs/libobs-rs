@@ -63,6 +63,9 @@ pub(crate) struct PlatformSpecificGuard;
 pub(crate) unsafe fn platform_specific_setup(
     _display: Option<crate::utils::initialization::NixDisplay>,
 ) -> Result<Option<Rc<PlatformSpecificGuard>>, ObsError> {
+    #[cfg(target_os = "macos")]
+    crate::utils::path::provide_runtime_helpers_next_to_executable();
+
     Ok(None)
 }
 

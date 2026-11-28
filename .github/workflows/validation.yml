@@ -16,11 +16,6 @@ concurrency:
 
 env:
   TOP_SECRET_NO_DUMMY_DLL: true
-  # Cargo 1.100 moved test binaries into hashed per-target directories under
-  # target/<profile>/build/. The OBS runtime (DLLs, data, obs-ffmpeg-mux) must sit
-  # next to the test executables, which the legacy target/<profile>/deps layout
-  # provides. Keep it until the test harness resolves the runtime independently.
-  __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
 
 jobs:
   # Static checks. They only type-check (no linking, no OBS runtime), so they run
@@ -87,7 +82,7 @@ jobs:
     env:
       # Both nextest runs share one target dir (and therefore one OBS runtime
       # copy on Windows); different feature sets still reuse every dependency.
-      LIBOBS_TEST_RUNTIME_DIR: ${{ matrix.os == 'ubuntu-latest' && format('{0}/obs-install', github.workspace) || format('{0}/target/debug/deps', github.workspace) }}
+      LIBOBS_TEST_RUNTIME_DIR: ${{ matrix.os == 'ubuntu-latest' && format('{0}/obs-install', github.workspace) || format('{0}/target/debug', github.workspace) }}
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -210,7 +205,7 @@ jobs:
 
       - name: Install OBS build dependencies (Windows)
         if: matrix.os != 'ubuntu-latest'
-        run: cargo obs-build build --out-dir target/debug/deps
+        run: cargo obs-build build --out-dir target/debug
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -310,7 +305,7 @@ jobs:
         run: cargo install --path cargo-obs-build --features cli --locked --force
 
       - name: Prepare official OBS runtime
-        run: cargo obs-build build --out-dir target/debug/deps
+        run: cargo obs-build build --out-dir target/debug
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -321,17 +316,17 @@ jobs:
 
       - name: Test target selection and macOS source contract
         run: |
-          # Rust test binaries link libobs using @rpath. They are emitted into
-          # hashed target/debug/deps paths and therefore do not inherit an
-          # LC_RPATH from the framework preparation step.
-          test -f target/debug/deps/libobs.framework/Versions/A/libobs
-          export DYLD_FALLBACK_FRAMEWORK_PATH="$PWD/target/debug/deps${DYLD_FALLBACK_FRAMEWORK_PATH:+:$DYLD_FALLBACK_FRAMEWORK_PATH}"
+          # Rust test binaries link libobs using @rpath. Cargo emits them into
+          # hashed target/debug/build/<pkg>/<hash>/out directories, so the
+          # framework next to them can't be found via @executable_path.
+          test -f target/debug/libobs.framework/Versions/A/libobs
+          export DYLD_FALLBACK_FRAMEWORK_PATH="$PWD/target/debug${DYLD_FALLBACK_FRAMEWORK_PATH:+:$DYLD_FALLBACK_FRAMEWORK_PATH}"
           cargo test -p cargo-obs-build --lib --no-default-features
           cargo test -p libobs-bootstrapper --lib --no-default-features
           cargo test -p libobs-simple --lib --no-default-features
         env:
           TOP_SECRET_NO_DUMMY_DLL: true
-          LIBOBS_TEST_RUNTIME_DIR: ${{ github.workspace }}/target/debug/deps
+          LIBOBS_TEST_RUNTIME_DIR: ${{ github.workspace }}/target/debug
 
   # Records a composed scene with the official macOS OBS runtime and samples the
   # resulting file with FFmpeg. Non-blocking: the full macOS integration suite
@@ -356,18 +351,18 @@ jobs:
         run: cargo install --path cargo-obs-build --features cli --locked --force
 
       - name: Prepare official OBS runtime
-        run: cargo obs-build build --out-dir target/debug/deps
+        run: cargo obs-build build --out-dir target/debug
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Record a composed scene and sample its pixels
         run: |
-          export DYLD_FALLBACK_FRAMEWORK_PATH="$PWD/target/debug/deps${DYLD_FALLBACK_FRAMEWORK_PATH:+:$DYLD_FALLBACK_FRAMEWORK_PATH}"
+          export DYLD_FALLBACK_FRAMEWORK_PATH="$PWD/target/debug${DYLD_FALLBACK_FRAMEWORK_PATH:+:$DYLD_FALLBACK_FRAMEWORK_PATH}"
           cargo nextest r -p libobs-simple --profile ci --all-features \
             --test integration_platform_sources --no-fail-fast
         env:
           TOP_SECRET_NO_DUMMY_DLL: true
-          LIBOBS_TEST_RUNTIME_DIR: ${{ github.workspace }}/target/debug/deps
+          LIBOBS_TEST_RUNTIME_DIR: ${{ github.workspace }}/target/debug
 
   build-test-nix:
     name: Build and Test (Nix)

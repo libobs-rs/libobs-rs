@@ -144,4 +144,48 @@ mod tests {
         let path2 = ObsPath::new("C:/bbb");
         assert!(path1 < path2);
     }
+
+    #[test]
+    fn cargo_profile_dir_detects_test_binary_dirs() {
+        use super::super::path::cargo_profile_dir;
+        use std::path::{Path, PathBuf};
+
+        assert_eq!(
+            cargo_profile_dir(Path::new("/repo/target/debug/deps")),
+            Some(PathBuf::from("/repo/target/debug"))
+        );
+        assert_eq!(
+            cargo_profile_dir(Path::new(
+                "/repo/target/debug/build/libobs-simple/0123abcd/out"
+            )),
+            Some(PathBuf::from("/repo/target/debug"))
+        );
+        assert_eq!(cargo_profile_dir(Path::new("/repo/target/debug")), None);
+        assert_eq!(cargo_profile_dir(Path::new("/opt/app/out")), None);
+        assert_eq!(cargo_profile_dir(Path::new("/opt/a/b/c/out")), None);
+    }
+
+    #[test]
+    fn runtime_base_dir_falls_back_to_cargo_profile_dir() {
+        use super::super::path::resolve_runtime_base_dir;
+
+        let root =
+            std::env::temp_dir().join(format!("libobs-wrapper-path-test-{}", std::process::id()));
+        let profile = root.join("target/debug");
+        let exe_dir = profile.join("build/pkg/0123abcd/out");
+        std::fs::create_dir_all(&exe_dir).unwrap();
+
+        // No runtime anywhere: stay next to the executable.
+        assert_eq!(resolve_runtime_base_dir(&exe_dir), exe_dir);
+
+        // Runtime installed into the profile dir.
+        std::fs::create_dir_all(profile.join("data/libobs")).unwrap();
+        assert_eq!(resolve_runtime_base_dir(&exe_dir), profile);
+
+        // Runtime next to the executable wins.
+        std::fs::create_dir_all(exe_dir.join("data/libobs")).unwrap();
+        assert_eq!(resolve_runtime_base_dir(&exe_dir), exe_dir);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

@@ -61,8 +61,11 @@ fn test_create_source() {
         }
         println!("OBS startup successful");
 
-        let curr_exe = current_exe().unwrap();
-        let curr_exe = curr_exe.parent().unwrap();
+        // Cargo test binaries live in hashed directories, so prefer the prepared runtime dir.
+        let curr_exe = std::env::var_os("LIBOBS_TEST_RUNTIME_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| current_exe().unwrap().parent().unwrap().to_path_buf());
+        let curr_exe = curr_exe.as_path();
 
         println!("Adding module path");
         let module_bin_path =
