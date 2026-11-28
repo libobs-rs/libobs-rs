@@ -28,6 +28,10 @@ extern "C" {
 /// # Safety
 /// `format` must be a valid, null-terminated C format string and `args` must be the `va_list`
 /// libobs passed to the callback, with arguments matching `format`.
+// Only called from libobs' own log/crash callbacks; `dstr_vprintf`/`bfree` are thread-safe
+// allocation/formatting helpers that don't require the OBS runtime thread.
+#[allow(unknown_lints)]
+#[allow(ensure_obs_call_in_runtime)]
 pub(crate) unsafe fn format_va_list<V>(format: *const c_char, args: *mut V) -> Option<String> {
     if format.is_null() {
         return None;

@@ -16,6 +16,11 @@ concurrency:
 
 env:
   TOP_SECRET_NO_DUMMY_DLL: true
+  # Cargo 1.100 moved test binaries into hashed per-target directories under
+  # target/<profile>/build/. The OBS runtime (DLLs, data, obs-ffmpeg-mux) must sit
+  # next to the test executables, which the legacy target/<profile>/deps layout
+  # provides. Keep it until the test harness resolves the runtime independently.
+  __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: "1"
 
 jobs:
   # Static checks. They only type-check (no linking, no OBS runtime), so they run
